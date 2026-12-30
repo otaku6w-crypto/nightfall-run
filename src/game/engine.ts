@@ -3,6 +3,7 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { createProceduralTextures, type ProceduralTextureSet } from './textures';
 import {
   buildPlayerCar,
@@ -176,7 +177,7 @@ export class HighwayEngine {
     });
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 0.94;
+    this.renderer.toneMappingExposure = 0.90;
     this.renderer.setPixelRatio(this.isSoftwareGl ? 1 : Math.min(window.devicePixelRatio, 2));
     this.renderer.setSize(width, height);
     this.renderer.shadowMap.enabled = !this.isSoftwareGl;
@@ -222,12 +223,13 @@ export class HighwayEngine {
     this.scene.add(this.keyLight);
     this.scene.add(this.keyLight.target);
 
-    const rimLight = new THREE.DirectionalLight(0x7dd3fc, 1.0);
-    rimLight.position.set(-10, 8, -24);
+    // Subtle cool sky rim light positioned overhead-behind so it never reflects glare down the wet road into the camera
+    const rimLight = new THREE.DirectionalLight(0x60a5fa, 0.28);
+    rimLight.position.set(-18, 28, 12);
     this.scene.add(rimLight);
 
     // Subtle warm tail-glow point light following player
-    const tailPoint = new THREE.PointLight(0xef4444, 2.4, 14, 2);
+    const tailPoint = new THREE.PointLight(0xef4444, 1.4, 8, 2);
     tailPoint.position.set(0, 0.85, 3.0);
 
     // Procedural Textures & Upgraded Highway World
@@ -267,17 +269,18 @@ export class HighwayEngine {
     this.sparkPoints.frustumCulled = false;
     this.scene.add(this.sparkPoints);
 
-    // Post-processing bloom composer on hardware GPUs (high threshold keeps road & signs razor-sharp!)
+    // Post-processing bloom composer on hardware GPUs with OutputPass for accurate ACESFilmic tone mapping
     if (!this.isSoftwareGl) {
       this.composer = new EffectComposer(this.renderer);
       this.composer.addPass(new RenderPass(this.scene, this.camera));
       this.bloomPass = new UnrealBloomPass(
         new THREE.Vector2(width, height),
-        0.28,
-        0.34,
-        1.12,
+        0.25,
+        0.30,
+        0.88,
       );
       this.composer.addPass(this.bloomPass);
+      this.composer.addPass(new OutputPass());
     }
 
     // Seed initial traffic down the road so the title scene immediately looks thrilling
@@ -665,11 +668,11 @@ export class HighwayEngine {
       isBraking || (this.rainMode === 'storm' && rainBlink) ? 0xff2233 : 0x550008,
     );
 
-    const flameOpacity = isBoosting ? 0.78 + Math.random() * 0.22 : 0;
+    const flameOpacity = isBoosting ? 0.42 + Math.random() * 0.16 : 0;
     for (const flame of this.player.boostFlames) {
       const fm = flame.material as THREE.MeshBasicMaterial;
       fm.opacity = flameOpacity;
-      flame.scale.set(1, 1, isBoosting ? 0.95 + Math.random() * 0.55 : 0.1);
+      flame.scale.set(1, 1, isBoosting ? 0.72 + Math.random() * 0.32 : 0.05);
     }
 
     const wheelSpin = (this.speed / 0.365) * dt;

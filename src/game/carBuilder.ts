@@ -541,21 +541,22 @@ export function buildPlayerCar(
     bodyGroup.add(inner);
   }
 
-  // Twin slender blue-white boost exhaust flames (only visible during Nitro Boost!)
-  const flameGeo = new THREE.ConeGeometry(0.055, 0.68, 10);
+  // Quad compact blue-white boost exhaust flames pivoted directly at each pipe exit
+  const flameGeo = new THREE.ConeGeometry(0.032, 0.34, 10);
   flameGeo.rotateX(Math.PI / 2);
+  flameGeo.translate(0, 0, 0.17);
   const boostFlames: THREE.Mesh[] = [];
-  for (const sx of [-0.39, 0.39]) {
+  for (const sx of [-0.46, -0.32, 0.32, 0.46]) {
     const flameMat = new THREE.MeshBasicMaterial({
-      color: 0x38bdf8,
+      color: 0x60a5fa,
       transparent: true,
       opacity: 0,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
-      toneMapped: false,
+      toneMapped: true,
     });
     const flame = new THREE.Mesh(flameGeo, flameMat);
-    flame.position.set(sx, 0.27, 2.74);
+    flame.position.set(sx, 0.27, 2.41);
     bodyGroup.add(flame);
     boostFlames.push(flame);
   }
@@ -605,20 +606,20 @@ export function buildPlayerCar(
   }
 
   // Subtle grounded headlight cones sweeping onto wet tarmac
-  const beamGeo = new THREE.PlaneGeometry(5.0, 26);
+  const beamGeo = new THREE.PlaneGeometry(3.8, 22);
   beamGeo.rotateX(-Math.PI / 2);
   const beamMat = new THREE.MeshBasicMaterial({
     map: headlightConeMap,
     transparent: true,
-    opacity: 0.20,
+    opacity: 0.08,
     blending: THREE.AdditiveBlending,
     depthWrite: false,
     polygonOffset: true,
     polygonOffsetFactor: -1,
   });
-  for (const bx of [-0.7, 0.7]) {
+  for (const bx of [-0.64, 0.64]) {
     const beam = new THREE.Mesh(beamGeo, beamMat);
-    beam.position.set(bx, 0.04, -15.2);
+    beam.position.set(bx, 0.04, -13.6);
     root.add(beam);
   }
 

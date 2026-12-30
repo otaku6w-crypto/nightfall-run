@@ -148,9 +148,9 @@ export function createProceduralTextures(maxAnisotropy: number): ProceduralTextu
     const rx = 20 + rng() * 58;
     const ry = 46 + rng() * 150;
     const pGrad = rctx.createRadialGradient(x, y, 4, x, y, ry);
-    pGrad.addColorStop(0, 'rgba(14,14,14,0.95)'); // near-mirror wet puddle
-    pGrad.addColorStop(0.58, 'rgba(34,34,34,0.62)');
-    pGrad.addColorStop(1, 'rgba(138,138,138,0)');
+    pGrad.addColorStop(0, 'rgba(76,76,76,0.88)'); // smooth damp puddle without chrome-mirror glare
+    pGrad.addColorStop(0.58, 'rgba(104,104,104,0.62)');
+    pGrad.addColorStop(1, 'rgba(148,148,148,0)');
     rctx.save();
     rctx.translate(x, y);
     rctx.scale(rx / ry, 1);

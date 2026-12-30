@@ -173,9 +173,9 @@ export function createHighwayEnvironment(
     roughnessMap: textures.asphaltRoughness,
     bumpMap: textures.asphaltBump,
     bumpScale: 0.04,
-    roughness: 0.68,
-    metalness: 0.18,
-    envMapIntensity: 0.85,
+    roughness: 0.78,
+    metalness: 0.12,
+    envMapIntensity: 0.55,
   });
 
   const concreteMat = new THREE.MeshStandardMaterial({
@@ -215,16 +215,7 @@ export function createHighwayEnvironment(
     color: 0xf59e0b,
     map: textures.contactShadowMap,
     transparent: true,
-    opacity: 0.14,
-    blending: THREE.AdditiveBlending,
-    depthWrite: false,
-  });
-
-  const coolPoolMat = new THREE.MeshBasicMaterial({
-    color: 0x38bdf8,
-    map: textures.contactShadowMap,
-    transparent: true,
-    opacity: 0.05,
+    opacity: 0.09,
     blending: THREE.AdditiveBlending,
     depthWrite: false,
   });
@@ -325,18 +316,10 @@ export function createHighwayEnvironment(
         seg.add(fixture);
 
         // Warm sodium amber wet puddle reflection pool
-        const pool = new THREE.Mesh(new THREE.PlaneGeometry(9.2, 18), lampPoolMat);
+        const pool = new THREE.Mesh(new THREE.PlaneGeometry(8.6, 16), lampPoolMat);
         pool.rotation.x = -Math.PI / 2;
         pool.position.set(side * 4.5, 0.03, lz);
         seg.add(pool);
-
-        // Faint cool sky counter-sheen in middle lanes
-        if (side === -1) {
-          const cPool = new THREE.Mesh(new THREE.PlaneGeometry(6.5, 16), coolPoolMat);
-          cPool.rotation.x = -Math.PI / 2;
-          cPool.position.set(0, 0.028, lz + 8);
-          seg.add(cPool);
-        }
       }
     }
 
