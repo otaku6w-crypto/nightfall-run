@@ -1,0 +1,6 @@
+{
+  "name": "Nightfall Run",
+  "description": "High-speed 3D rainy midnight expressway racer with speed-reactive chase camera, procedural reflections, and dynamic traffic.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
