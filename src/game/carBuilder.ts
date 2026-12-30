@@ -130,10 +130,10 @@ export function buildPlayerCar(
   const paintMaterial = new THREE.MeshPhysicalMaterial({
     color: finish.bodyHex,
     metalness: finish.metalness,
-    roughness: Math.max(0.18, finish.roughness),
-    clearcoat: 1.0,
-    clearcoatRoughness: 0.06,
-    envMapIntensity: 1.25,
+    roughness: Math.max(0.32, finish.roughness),
+    clearcoat: Math.min(0.45, finish.clearcoat),
+    clearcoatRoughness: 0.24,
+    envMapIntensity: 0.58,
   });
 
   const carbonMat = new THREE.MeshStandardMaterial({
@@ -177,10 +177,10 @@ export function buildPlayerCar(
   const tailLightMaterial = new THREE.MeshStandardMaterial({
     color: 0xff1e2d,
     emissive: 0xef4444,
-    emissiveIntensity: 1.85,
-    roughness: 0.18,
-    metalness: 0.1,
-    toneMapped: false,
+    emissiveIntensity: 1.35,
+    roughness: 0.24,
+    metalness: 0.08,
+    toneMapped: true,
   });
 
   const rainLightMaterial = new THREE.MeshBasicMaterial({
@@ -505,10 +505,9 @@ export function buildPlayerCar(
   const plate = new THREE.Mesh(
     new THREE.BoxGeometry(0.41, 0.11, 0.03),
     new THREE.MeshStandardMaterial({
-      color: 0xe2e8f0,
-      emissive: 0x475569,
-      emissiveIntensity: 0.2,
-      roughness: 0.42,
+      color: 0x94a3b8,
+      roughness: 0.65,
+      metalness: 0.15,
     }),
   );
   plate.position.set(0, 0.48, 2.325);
@@ -628,7 +627,7 @@ export function buildPlayerCar(
     color: 0xef4444,
     map: contactShadowMap,
     transparent: true,
-    opacity: 0.24,
+    opacity: 0.14,
     blending: THREE.AdditiveBlending,
     depthWrite: false,
   });

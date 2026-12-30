@@ -207,7 +207,7 @@ export class HighwayEngine {
     hemi.position.set(0, 42, 0);
     this.scene.add(hemi);
 
-    this.keyLight = new THREE.DirectionalLight(0xffcb80, 1.95);
+    this.keyLight = new THREE.DirectionalLight(0xffcb80, 1.45);
     this.keyLight.position.copy(this._keyLightOffset);
     this.keyLight.castShadow = !this.isSoftwareGl;
     this.keyLight.shadow.mapSize.set(1024, 1024);
@@ -229,7 +229,7 @@ export class HighwayEngine {
     this.scene.add(rimLight);
 
     // Subtle warm tail-glow point light following player
-    const tailPoint = new THREE.PointLight(0xef4444, 1.4, 8, 2);
+    const tailPoint = new THREE.PointLight(0xef4444, 0.65, 5.5, 2);
     tailPoint.position.set(0, 0.85, 3.0);
 
     // Procedural Textures & Upgraded Highway World
@@ -275,9 +275,9 @@ export class HighwayEngine {
       this.composer.addPass(new RenderPass(this.scene, this.camera));
       this.bloomPass = new UnrealBloomPass(
         new THREE.Vector2(width, height),
-        0.25,
-        0.30,
-        0.88,
+        0.18,
+        0.24,
+        0.95,
       );
       this.composer.addPass(this.bloomPass);
       this.composer.addPass(new OutputPass());
@@ -425,8 +425,8 @@ export class HighwayEngine {
     if (!finish) return;
     this.player.paintMaterial.color.setHex(finish.bodyHex);
     this.player.paintMaterial.metalness = finish.metalness;
-    this.player.paintMaterial.roughness = finish.roughness;
-    this.player.paintMaterial.clearcoat = finish.clearcoat;
+    this.player.paintMaterial.roughness = Math.max(0.32, finish.roughness);
+    this.player.paintMaterial.clearcoat = Math.min(0.45, finish.clearcoat);
     this.player.interiorGlowMat.color.setHex(finish.interiorGlowHex);
   }
 
@@ -600,16 +600,19 @@ export class HighwayEngine {
       } else {
         this.boostCharge = Math.min(1, this.boostCharge + 0.12 * dt);
         if (this.keys.up) {
-          this.speed = Math.min(this.maxSpeed, this.speed + ACCEL_RATE * dt);
+          // Progressive torque curve: punches hard off the line and pulls cleanly past 300 km/h to 331 km/h
+          const speedNormAccel = Math.max(0, Math.min(1, (this.speed - this.minSpeed) / (this.maxSpeed - this.minSpeed)));
+          const gearTorque = 1.15 - speedNormAccel * 0.42;
+          this.speed = Math.min(this.maxSpeed, this.speed + ACCEL_RATE * gearTorque * dt);
         } else if (isBraking) {
           this.speed = Math.max(this.minSpeed, this.speed - BRAKE_RATE * dt);
         } else {
-          // Exciting default cruising speed so players immediately feel great on first try!
-          const targetCruise = 46;
+          // Exciting default cruising speed while letting top-end speed coast smoothly down
+          const targetCruise = HIGHWAY_CONSTANTS.CRUISE_SPEED;
           if (this.speed > targetCruise) {
             this.speed = Math.max(targetCruise, this.speed - COAST_DRAG * dt);
           } else {
-            this.speed = Math.min(targetCruise, this.speed + 9.5 * dt);
+            this.speed = Math.min(targetCruise, this.speed + 11.0 * dt);
           }
         }
       }
@@ -661,7 +664,7 @@ export class HighwayEngine {
     this.player.bodyGroup.rotation.x = THREE.MathUtils.lerp(this.player.bodyGroup.rotation.x, targetPitch, 9 * dt);
     this.player.bodyGroup.position.y = Math.sin(performance.now() * 0.026) * 0.008 * (this.speed / 45);
 
-    this.player.tailLightMaterial.emissiveIntensity = isBraking ? 3.2 : 1.7;
+    this.player.tailLightMaterial.emissiveIntensity = isBraking ? 2.1 : 1.25;
     // F1-style flashing rain light on rear diffuser
     const rainBlink = Math.sin(performance.now() * 0.018) > 0;
     this.player.rainLightMaterial.color.setHex(
@@ -710,10 +713,8 @@ export class HighwayEngine {
     // Speed-Reactive Chase / Cockpit / Hood Camera
     this.updateCamera(dt);
 
-    // Compute gear & RPM
-    const speedNorm = Math.max(0, Math.min(1, (this.speed - this.minSpeed) / (this.maxSpeed - this.minSpeed)));
-    const gear = Math.min(6, Math.max(1, 1 + Math.floor(speedNorm * 5.2)));
-    const rpmRatio = Math.min(1, 0.25 + ((speedNorm * 5.2) % 1) * 0.65 + (this.speed > this.maxSpeed ? 0.14 : 0));
+    // Compute progressive 6-speed gear & smooth RPM curve
+    const { speedNorm, gear, rpmRatio } = this.computeDrivetrain();
 
     // Update cockpit digital instrument cluster at ~15Hz
     this.dashEmitAccum += dt;
@@ -916,10 +917,29 @@ export class HighwayEngine {
     }
   }
 
-  private emitHud() {
+  private computeDrivetrain(): { speedNorm: number; gear: number; rpmRatio: number } {
     const speedNorm = Math.max(0, Math.min(1, (this.speed - this.minSpeed) / (this.maxSpeed - this.minSpeed)));
-    const gear = Math.min(6, Math.max(1, 1 + Math.floor(speedNorm * 5.2)));
-    const rpmRatio = Math.min(1, 0.25 + ((speedNorm * 5.2) % 1) * 0.65 + (this.speed > this.maxSpeed ? 0.14 : 0));
+    // Progressive 6-speed gear thresholds covering ~79 km/h -> 331 km/h (+ Nitro overshoot into G6 redline)
+    const thresholds = [0, 0.16, 0.32, 0.49, 0.67, 0.84, 1.0];
+    let gear = 6;
+    let bandStart = thresholds[5];
+    let bandEnd = thresholds[6];
+    for (let i = 0; i < 6; i++) {
+      if (speedNorm < thresholds[i + 1]) {
+        gear = i + 1;
+        bandStart = thresholds[i];
+        bandEnd = thresholds[i + 1];
+        break;
+      }
+    }
+    const localProgress = Math.max(0, Math.min(1, (speedNorm - bandStart) / (bandEnd - bandStart)));
+    const nitroOverdrive = this.speed > this.maxSpeed ? Math.min(0.14, ((this.speed - this.maxSpeed) / 16) * 0.14) : 0;
+    const rpmRatio = Math.min(1, 0.32 + localProgress * 0.6 + nitroOverdrive);
+    return { speedNorm, gear, rpmRatio };
+  }
+
+  private emitHud() {
+    const { gear, rpmRatio } = this.computeDrivetrain();
 
     this.callbacks.onHudUpdate({
       phase: this.phase,

@@ -20,11 +20,11 @@ export const CAR_FINISHES: CarFinish[] = [
   {
     id: 'silver',
     label: 'Liquid Silver',
-    bodyHex: 0xd8e0ea,
-    swatch: '#d8e0ea',
-    metalness: 0.9,
-    roughness: 0.2,
-    clearcoat: 1.0,
+    bodyHex: 0x9aa5b5,
+    swatch: '#9aa5b5',
+    metalness: 0.62,
+    roughness: 0.36,
+    clearcoat: 0.45,
     accentHex: 0xef4444,
     interiorGlowHex: 0xf59e0b,
   },
@@ -120,11 +120,11 @@ export const HIGHWAY_CONSTANTS = {
   SEGMENT_COUNT: 7,
   WORLD_DEPTH: 336,
   MIN_SPEED: 22, // m/s (~79 km/h)
-  CRUISE_SPEED: 48, // m/s (~173 km/h)
-  MAX_SPEED: 74, // m/s (~266 km/h)
-  BOOST_MAX_SPEED: 94, // m/s (~338 km/h)
-  ACCEL_RATE: 20,
-  BOOST_ACCEL_RATE: 38,
-  BRAKE_RATE: 38,
-  COAST_DRAG: 4.8,
+  CRUISE_SPEED: 52, // m/s (~187 km/h)
+  MAX_SPEED: 92, // m/s (~331 km/h)
+  BOOST_MAX_SPEED: 108, // m/s (~389 km/h)
+  ACCEL_RATE: 24,
+  BOOST_ACCEL_RATE: 42,
+  BRAKE_RATE: 44,
+  COAST_DRAG: 4.5,
 };
