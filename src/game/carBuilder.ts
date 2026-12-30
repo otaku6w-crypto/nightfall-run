@@ -754,7 +754,7 @@ export function buildPlayerCar(
   };
 }
 
-export type TrafficArchetype = 'sedan' | 'suv' | 'hatch' | 'truck' | 'coupe';
+export type TrafficArchetype = 'sedan' | 'suv' | 'hatch' | 'truck' | 'coupe' | 'bus';
 
 const TRAFFIC_COLORS = [
   0x475569,
@@ -778,7 +778,9 @@ export function buildTrafficCar(
   const colorHex = TRAFFIC_COLORS[colorSeed % TRAFFIC_COLORS.length];
 
   const dims =
-    archetype === 'truck'
+    archetype === 'bus'
+      ? { w: 2.38, h: 2.42, l: 8.6, cabW: 2.38, cabH: 2.42, cabL: 8.6, cabZ: 0, wr: 0.48 }
+      : archetype === 'truck'
       ? { w: 2.32, h: 1.85, l: 7.4, cabW: 2.18, cabH: 0.92, cabL: 1.85, cabZ: -2.4, wr: 0.46 }
       : archetype === 'suv'
       ? { w: 2.04, h: 0.72, l: 4.8, cabW: 1.82, cabH: 0.66, cabL: 3.1, cabZ: 0.35, wr: 0.40 }
@@ -789,11 +791,11 @@ export function buildTrafficCar(
       : { w: 1.92, h: 0.58, l: 4.55, cabW: 1.62, cabH: 0.48, cabL: 2.25, cabZ: 0.16, wr: 0.35 };
 
   const bodyMat = new THREE.MeshPhysicalMaterial({
-    color: archetype === 'truck' ? 0xe2e8f0 : colorHex,
-    metalness: archetype === 'truck' ? 0.28 : 0.66,
-    roughness: archetype === 'truck' ? 0.52 : 0.26,
-    clearcoat: archetype === 'truck' ? 0.25 : 0.88,
-    clearcoatRoughness: 0.16,
+    color: archetype === 'bus' ? 0x162032 : archetype === 'truck' ? 0xe2e8f0 : colorHex,
+    metalness: archetype === 'bus' ? 0.55 : archetype === 'truck' ? 0.28 : 0.66,
+    roughness: archetype === 'bus' ? 0.38 : archetype === 'truck' ? 0.52 : 0.26,
+    clearcoat: archetype === 'bus' ? 0.4 : archetype === 'truck' ? 0.25 : 0.88,
+    clearcoatRoughness: 0.18,
   });
 
   const glassMat = new THREE.MeshStandardMaterial({
@@ -829,7 +831,83 @@ export function buildTrafficCar(
     toneMapped: false,
   });
 
-  if (archetype === 'truck') {
+  if (archetype === 'bus') {
+    const neonPalette = [0x22d3ee, 0xfbbf24, 0xf43f5e];
+    const neonHex = neonPalette[colorSeed % neonPalette.length];
+
+    // Restrained tone-mapped neon emissives so buses glow cleanly without triggering bloom blowout
+    const neonTrimMat = new THREE.MeshStandardMaterial({
+      color: neonHex,
+      emissive: neonHex,
+      emissiveIntensity: 0.92,
+      roughness: 0.25,
+      toneMapped: true,
+    });
+    const busWindowMat = new THREE.MeshStandardMaterial({
+      color: 0x0f1f30,
+      emissive: neonHex,
+      emissiveIntensity: 0.34,
+      roughness: 0.18,
+      metalness: 0.2,
+      toneMapped: true,
+    });
+
+    // Main coach shell
+    const hull = new THREE.Mesh(new THREE.BoxGeometry(dims.w, 2.38, dims.l), bodyMat);
+    hull.position.set(0, dims.wr + 1.24, 0);
+    hull.castShadow = true;
+    hull.receiveShadow = true;
+    root.add(hull);
+
+    // Lower dark bumper / skirt
+    const skirt = new THREE.Mesh(new THREE.BoxGeometry(dims.w + 0.04, 0.28, dims.l + 0.06), trimMat);
+    skirt.position.set(0, dims.wr + 0.1, 0);
+    root.add(skirt);
+
+    // Roof AC pods for silhouette realism
+    for (const rz of [-1.8, 1.5]) {
+      const ac = new THREE.Mesh(new THREE.BoxGeometry(1.42, 0.22, 1.9), trimMat);
+      ac.position.set(0, dims.wr + 2.52, rz);
+      root.add(ac);
+    }
+
+    // Glowing side passenger window bays + dark pillars
+    for (const sx of [-dims.w * 0.502, dims.w * 0.502]) {
+      for (const wz of [-2.9, -1.45, 0, 1.45, 2.9]) {
+        const win = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.86, 1.22), busWindowMat);
+        win.position.set(sx, dims.wr + 1.62, wz);
+        root.add(win);
+      }
+      // Subtle horizontal neon accent stripe along lower flank
+      const neonStrip = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.09, dims.l - 0.5), neonTrimMat);
+      neonStrip.position.set(sx, dims.wr + 0.72, 0);
+      root.add(neonStrip);
+      // Upper neon hairline along roofline
+      const roofLine = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.055, dims.l - 0.6), neonTrimMat);
+      roofLine.position.set(sx, dims.wr + 2.24, 0);
+      root.add(roofLine);
+    }
+
+    // Rear illuminated LED route/accent band + rear window
+    const rearWindow = new THREE.Mesh(new THREE.BoxGeometry(dims.w - 0.34, 0.72, 0.06), busWindowMat);
+    rearWindow.position.set(0, dims.wr + 1.72, dims.l * 0.5 + 0.015);
+    root.add(rearWindow);
+    const rearNeon = new THREE.Mesh(new THREE.BoxGeometry(dims.w - 0.42, 0.09, 0.06), neonTrimMat);
+    rearNeon.position.set(0, dims.wr + 1.18, dims.l * 0.5 + 0.02);
+    root.add(rearNeon);
+
+    // Front destination LED sign
+    const frontLed = new THREE.Mesh(new THREE.BoxGeometry(dims.w - 0.68, 0.16, 0.06), neonTrimMat);
+    frontLed.position.set(0, dims.wr + 2.15, -dims.l * 0.5 - 0.02);
+    root.add(frontLed);
+
+    // Amber roof corner markers
+    for (const sx of [-dims.w * 0.45, dims.w * 0.45]) {
+      const mRear = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.09, 0.06), amberMarkerMat);
+      mRear.position.set(sx, dims.wr + 2.34, dims.l * 0.5 + 0.025);
+      root.add(mRear);
+    }
+  } else if (archetype === 'truck') {
     const box = new THREE.Mesh(new THREE.BoxGeometry(dims.w, 2.25, 5.2), bodyMat);
     box.position.set(0, dims.wr + 1.38, 0.98);
     box.castShadow = true;
@@ -847,6 +925,19 @@ export function buildTrafficCar(
     cab.position.set(0, dims.wr + 1.0, dims.cabZ);
     cab.castShadow = true;
     root.add(cab);
+
+    // Subtle reflective amber flank strips on cargo trailer for nighttime readability
+    const sideAmberMat = new THREE.MeshStandardMaterial({
+      color: 0xf59e0b,
+      emissive: 0xd97706,
+      emissiveIntensity: 0.65,
+      toneMapped: true,
+    });
+    for (const sx of [-dims.w * 0.505, dims.w * 0.505]) {
+      const strip = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.06, 4.6), sideAmberMat);
+      strip.position.set(sx, dims.wr + 0.62, 0.98);
+      root.add(strip);
+    }
 
     for (const sx of [-dims.w * 0.44, dims.w * 0.44]) {
       const m = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.1, 0.06), amberMarkerMat);
@@ -887,7 +978,7 @@ export function buildTrafficCar(
   }
 
   const tailGeo = new THREE.BoxGeometry(dims.w * 0.26, 0.12, 0.07);
-  const tailY = archetype === 'truck' ? dims.wr + 0.45 : dims.wr + dims.h * 0.6;
+  const tailY = archetype === 'truck' || archetype === 'bus' ? dims.wr + 0.52 : dims.wr + dims.h * 0.6;
   for (const sx of [-dims.w * 0.32, dims.w * 0.32]) {
     const tl = new THREE.Mesh(tailGeo, tailMat);
     tl.position.set(sx, tailY, dims.l * 0.5 + 0.03);
@@ -950,7 +1041,12 @@ export function buildTrafficCar(
   const wheelGeo = new THREE.CylinderGeometry(dims.wr, dims.wr, 0.28, 16);
   wheelGeo.rotateZ(Math.PI / 2);
   const wheels: THREE.Mesh[] = [];
-  const wzList = archetype === 'truck' ? [-2.4, 1.3, 2.35] : [-dims.l * 0.31, dims.l * 0.31];
+  const wzList =
+    archetype === 'bus'
+      ? [-2.85, 0.85, 2.75]
+      : archetype === 'truck'
+      ? [-2.4, 1.3, 2.35]
+      : [-dims.l * 0.31, dims.l * 0.31];
   for (const z of wzList) {
     for (const wx of [-dims.w * 0.48, dims.w * 0.48]) {
       const w = new THREE.Mesh(wheelGeo, trimMat);

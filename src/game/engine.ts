@@ -122,8 +122,11 @@ export class HighwayEngine {
   private boostCharge = 1.0;
   private shakeIntensity = 0;
   private nearMissFlash = 0;
+  private lastNearMissBonus = 0;
   private isScraping = false;
   private isNewBest = false;
+  private newRecordFlash = 0;
+  private recordAnnounced = false;
   private records: BestRecords = loadRecords();
   private attractTime = 0;
   private hitPause = 0;
@@ -315,15 +318,15 @@ export class HighwayEngine {
 
   private seedInitialTraffic() {
     this.clearTraffic();
-    const positions: Array<[number, number]> = [
-      [0, -48],
+    const positions: Array<[number, number, TrafficArchetype?]> = [
+      [0, -48, 'bus'],
       [2, -88],
       [1, -132],
-      [3, -162],
+      [3, -162, 'truck'],
       [0, -206],
     ];
-    for (const [lane, z] of positions) {
-      this.spawnTrafficCar(lane, z);
+    for (const [lane, z, forcedArch] of positions) {
+      this.spawnTrafficCar(lane, z, forcedArch);
     }
   }
 
@@ -335,12 +338,12 @@ export class HighwayEngine {
     this.traffic = [];
   }
 
-  private spawnTrafficCar(lane: number, zPos: number) {
-    const archetypes: TrafficArchetype[] = ['sedan', 'suv', 'hatch', 'coupe', 'truck'];
-    // Keep trucks mainly in outer lanes for realistic highway flow
-    let arch = archetypes[Math.floor(Math.random() * archetypes.length)];
-    if (arch === 'truck' && (lane === 1 || lane === 2)) {
-      arch = 'suv';
+  private spawnTrafficCar(lane: number, zPos: number, forcedArch?: TrafficArchetype) {
+    const archetypes: TrafficArchetype[] = ['sedan', 'suv', 'hatch', 'coupe', 'truck', 'bus'];
+    // Keep trucks and neon buses mainly in outer lanes for realistic highway flow
+    let arch: TrafficArchetype = forcedArch ?? archetypes[Math.floor(Math.random() * archetypes.length)];
+    if (!forcedArch && (arch === 'truck' || arch === 'bus') && (lane === 1 || lane === 2)) {
+      arch = Math.random() < 0.5 ? 'suv' : 'sedan';
     }
     const rig = buildTrafficCar(
       arch,
@@ -350,7 +353,9 @@ export class HighwayEngine {
     );
     const x = HIGHWAY_CONSTANTS.LANE_CENTERS[lane];
     const baseSpeed =
-      arch === 'truck'
+      arch === 'bus'
+        ? 15 + Math.random() * 5
+        : arch === 'truck'
         ? 16 + Math.random() * 5
         : lane < 2
         ? 23 + Math.random() * 11
@@ -386,6 +391,7 @@ export class HighwayEngine {
 
   public startRun() {
     this.audio.unlock();
+    this.audio.resetGear();
     this.phase = 'playing';
     this.playerX = 0;
     this.playerVX = 0;
@@ -400,8 +406,11 @@ export class HighwayEngine {
     this.boostCharge = 1.0;
     this.shakeIntensity = 0.08;
     this.nearMissFlash = 0;
+    this.lastNearMissBonus = 0;
     this.isScraping = false;
     this.isNewBest = false;
+    this.newRecordFlash = 0;
+    this.recordAnnounced = false;
     this.hitPause = 0;
     this.spawnTimer = 0.85;
     this.player.setInteriorVisibility(this.cameraMode === 'cockpit');
@@ -606,6 +615,9 @@ export class HighwayEngine {
           this.speed = Math.min(this.maxSpeed, this.speed + ACCEL_RATE * gearTorque * dt);
         } else if (isBraking) {
           this.speed = Math.max(this.minSpeed, this.speed - BRAKE_RATE * dt);
+          if (this.speed > 38) {
+            this.audio.playBrakeScreech();
+          }
         } else {
           // Exciting default cruising speed while letting top-end speed coast smoothly down
           const targetCruise = HIGHWAY_CONSTANTS.CRUISE_SPEED;
@@ -642,6 +654,17 @@ export class HighwayEngine {
       this.score += stepKm * (isBoosting ? 1800 : 1100);
       const kmh = Math.round(this.speed * 3.6);
       if (kmh > this.topSpeedKmh) this.topSpeedKmh = kmh;
+
+      // Trigger celebratory mid-run NEW RECORD! callout the moment the player beats their saved high score
+      if (
+        !this.recordAnnounced &&
+        this.records.bestScore > 0 &&
+        Math.round(this.score) > this.records.bestScore
+      ) {
+        this.recordAnnounced = true;
+        this.isNewBest = true;
+        this.newRecordFlash = performance.now();
+      }
 
       if (this.comboTimer > 0) {
         this.comboTimer -= dt;
@@ -727,6 +750,7 @@ export class HighwayEngine {
     this.audio.update(
       speedNorm,
       gear,
+      rpmRatio,
       this.phase === 'playing',
       isBoosting,
       this.rainMode === 'storm',
@@ -779,12 +803,14 @@ export class HighwayEngine {
           return;
         }
 
-        if (!entity.nearMissed && entity.z > 2.2 && entity.z < 6.8 && dx < hitX + 1.45) {
+        if (!entity.nearMissed && entity.z > 1.8 && entity.z < 7.2 && dx < hitX + 1.55) {
           entity.nearMissed = true;
           this.nearMisses += 1;
-          this.combo += 1;
-          this.comboTimer = 4.4;
-          this.score += 150 * this.combo;
+          this.combo = Math.min(5, this.combo + 1);
+          this.comboTimer = 4.6;
+          const bonus = 150 * this.combo;
+          this.score += bonus;
+          this.lastNearMissBonus = bonus;
           this.nearMissFlash = performance.now();
           this.boostCharge = Math.min(1, this.boostCharge + 0.18);
           this.shakeIntensity = Math.max(this.shakeIntensity, 0.085);
@@ -955,7 +981,9 @@ export class HighwayEngine {
       isBraking: this.phase === 'playing' && this.keys.down,
       isScraping: this.isScraping,
       nearMissFlash: this.nearMissFlash,
+      lastNearMissBonus: this.lastNearMissBonus,
       isNewBest: this.isNewBest,
+      newRecordFlash: this.newRecordFlash,
       topSpeedKmh: this.topSpeedKmh,
       records: this.records,
     });

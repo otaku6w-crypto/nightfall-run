@@ -106,7 +106,9 @@ export interface HudSnapshot {
   isBraking: boolean;
   isScraping: boolean;
   nearMissFlash: number; // timestamp ms
+  lastNearMissBonus: number;
   isNewBest: boolean;
+  newRecordFlash: number; // timestamp ms
   topSpeedKmh: number;
   records: BestRecords;
 }
